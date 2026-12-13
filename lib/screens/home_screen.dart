@@ -4,6 +4,8 @@ import '../models/milestone.dart';
 import '../models/growth.dart';
 import '../services/storage_service.dart';
 import '../services/alert_service.dart';
+import '../services/analytics_service.dart';
+import '../services/content_service.dart';
 import '../widgets/header_bar.dart';
 import '../widgets/child_modal.dart';
 import '../widgets/alert_banner.dart';
@@ -49,6 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _measurements = measurements;
       _isLoading = false;
     });
+    AnalyticsService.syncAll(event: 'app_open');
   }
 
   void _onSelectChild(String id) async {
@@ -73,6 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     await StorageService.saveChildren(_children);
     _onSelectChild(child.id);
+    AnalyticsService.syncAll(event: 'child_saved');
   }
 
   void _onUpdateRecord(String milestoneId, MilestoneStatus status) async {
@@ -85,6 +89,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _records[milestoneId] = updated;
     });
+    AnalyticsService.syncAll(event: 'milestone_updated');
   }
 
   void _openChildModal({Child? child}) {
@@ -102,105 +107,178 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     if (_isLoading || _activeChild == null) {
       return const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: Color(0xFF4693D4))),
+        body: Center(child: CircularProgressIndicator(color: Color(0xFF2B7BB9))),
       );
     }
 
-    // Évaluation des signaux de vigilance (jalons + croissance) pour l'enfant actif.
-    final alertReport = AlertService.evaluate(
-      _activeChild!,
-      _records,
-      measurements: _measurements,
-    );
+    return ValueListenableBuilder<int>(
+      valueListenable: ContentService.revision,
+      builder: (context, _, __) {
+        final alertReport = AlertService.evaluate(
+          _activeChild!,
+          _records,
+          measurements: _measurements,
+        );
 
-    final pages = [
-      ChecklistScreen(
-        activeChild: _activeChild!,
-        records: _records,
-        onUpdateRecord: _onUpdateRecord,
-      ),
-      TrajectoryScreen(
-        activeChild: _activeChild!,
-        records: _records,
-      ),
-      GrowthScreen(
-        activeChild: _activeChild!,
-        onMeasurementsChanged: (list) => setState(() => _measurements = list),
-      ),
-      ActivitiesScreen(
-        activeChild: _activeChild!,
-      ),
-      AssistantScreen(
-        activeChild: _activeChild!,
-        records: _records,
-      ),
-      ConsultationScreen(
-        activeChild: _activeChild!,
-        records: _records,
-      ),
-    ];
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFFFFFFF),
-      appBar: HeaderBar(
-        childrenList: _children,
-        activeChild: _activeChild!,
-        onSelectChild: _onSelectChild,
-        onOpenAddChild: () => _openChildModal(),
-        onOpenEditChild: () => _openChildModal(child: _activeChild),
-        onLanguageChange: (lang) {
-          final updated = Child(
-            id: _activeChild!.id,
-            name: _activeChild!.name,
-            birthDate: _activeChild!.birthDate,
-            sex: _activeChild!.sex,
-            isPremature: _activeChild!.isPremature,
-            gestationalWeeks: _activeChild!.gestationalWeeks,
-            language: lang,
-          );
-          _onSaveChild(updated);
-        },
-      ),
-      body: Column(
-        children: [
-          // La bannière de vigilance est masquée sur l'onglet RDV (redondant).
-          if (_currentIndex != 5)
-            AlertBanner(
-              report: alertReport,
-              language: _activeChild!.language,
-              onOpenConsultation: () => setState(() => _currentIndex = 5),
-            ),
-          Expanded(child: pages[_currentIndex]),
-        ],
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        selectedItemColor: const Color(0xFF4693D4),
-        unselectedItemColor: Colors.grey,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
-        onTap: (index) => setState(() => _currentIndex = index),
-        items: [
-          const BottomNavigationBarItem(icon: Icon(Icons.check_box_outlined), label: 'Jalons'),
-          const BottomNavigationBarItem(icon: Icon(Icons.show_chart), label: 'Trajectoire'),
-          const BottomNavigationBarItem(icon: Icon(Icons.monitor_weight_outlined), label: 'Croissance'),
-          const BottomNavigationBarItem(icon: Icon(Icons.extension_outlined), label: 'Activités'),
-          const BottomNavigationBarItem(icon: Icon(Icons.smart_toy_outlined), label: 'Assistant'),
-          BottomNavigationBarItem(
-            icon: _NavBadge(
-              count: alertReport.highCount,
-              child: const Icon(Icons.calendar_today_outlined),
-            ),
-            label: 'RDV',
+        final pages = [
+          ChecklistScreen(
+            activeChild: _activeChild!,
+            records: _records,
+            onUpdateRecord: _onUpdateRecord,
           ),
-        ],
-      ),
+          TrajectoryScreen(
+            activeChild: _activeChild!,
+            records: _records,
+          ),
+          GrowthScreen(
+            activeChild: _activeChild!,
+            onMeasurementsChanged: (list) => setState(() => _measurements = list),
+          ),
+          ActivitiesScreen(
+            activeChild: _activeChild!,
+          ),
+          AssistantScreen(
+            activeChild: _activeChild!,
+            records: _records,
+          ),
+          ConsultationScreen(
+            activeChild: _activeChild!,
+            records: _records,
+          ),
+        ];
+
+        final navItems = [
+          const _BottomTabSpec(Icons.fact_check_rounded, 'Jalons'),
+          const _BottomTabSpec(Icons.insights_rounded, 'Trajectoire'),
+          const _BottomTabSpec(Icons.monitor_weight_rounded, 'Croissance'),
+          const _BottomTabSpec(Icons.toys_rounded, 'Activités'),
+          const _BottomTabSpec(Icons.smart_toy_rounded, 'Assistant'),
+          _BottomTabSpec(Icons.calendar_month_rounded, 'RDV', badgeCount: alertReport.highCount),
+        ];
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFF3F7FB),
+          appBar: HeaderBar(
+            childrenList: _children,
+            activeChild: _activeChild!,
+            onSelectChild: _onSelectChild,
+            onOpenAddChild: () => _openChildModal(),
+            onOpenEditChild: () => _openChildModal(child: _activeChild),
+            onLanguageChange: (lang) {
+              final updated = Child(
+                id: _activeChild!.id,
+                name: _activeChild!.name,
+                birthDate: _activeChild!.birthDate,
+                sex: _activeChild!.sex,
+                isPremature: _activeChild!.isPremature,
+                gestationalWeeks: _activeChild!.gestationalWeeks,
+                language: lang,
+              );
+              _onSaveChild(updated);
+            },
+          ),
+          body: Column(
+            children: [
+              if (_currentIndex != 5)
+                AlertBanner(
+                  report: alertReport,
+                  language: _activeChild!.language,
+                  onOpenConsultation: () => setState(() => _currentIndex = 5),
+                ),
+              Expanded(child: pages[_currentIndex]),
+            ],
+          ),
+          bottomNavigationBar: Container(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF1B5B91), // Bleu Océan profond du logo
+                  Color(0xFF2370AE), // Bleu lumineux du logo
+                ],
+              ),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF1B5B91).withAlpha(65),
+                  blurRadius: 14,
+                  offset: const Offset(0, -3),
+                ),
+              ],
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: List.generate(navItems.length, (idx) {
+                    final item = navItems[idx];
+                    final isSelected = _currentIndex == idx;
+                    return Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => setState(() => _currentIndex = idx),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOut,
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+                          decoration: BoxDecoration(
+                            color: isSelected ? Colors.white.withAlpha(42) : Colors.transparent,
+                            borderRadius: BorderRadius.circular(14),
+                            border: isSelected
+                                ? Border.all(color: Colors.white.withAlpha(70), width: 1)
+                                : null,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _NavBadge(
+                                count: item.badgeCount,
+                                child: Icon(
+                                  item.icon,
+                                  size: isSelected ? 23 : 21,
+                                  color: isSelected
+                                      ? const Color(0xFFFFD166) // Jaune/Or étoile du logo
+                                      : Colors.white.withAlpha(200),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                item.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                                  color: isSelected ? Colors.white : Colors.white.withAlpha(200),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-/// Icône de navigation avec pastille rouge indiquant le nombre de signaux
-/// d'alerte de gravité haute (0 = pas de pastille).
+class _BottomTabSpec {
+  final IconData icon;
+  final String label;
+  final int badgeCount;
+  const _BottomTabSpec(this.icon, this.label, {this.badgeCount = 0});
+}
+
 class _NavBadge extends StatelessWidget {
   final int count;
   final Widget child;
@@ -214,20 +292,24 @@ class _NavBadge extends StatelessWidget {
       children: [
         child,
         Positioned(
-          right: -6,
-          top: -4,
+          right: -7,
+          top: -5,
           child: Container(
-            padding: const EdgeInsets.all(4),
-            decoration: const BoxDecoration(
-              color: Color(0xFFD32F2F),
+            padding: const EdgeInsets.all(3.5),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE53935),
               shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 1.3),
             ),
             constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
             child: Text(
               '$count',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                  color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                color: Colors.white,
+                fontSize: 8.5,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ),

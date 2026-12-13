@@ -154,7 +154,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                           fontSize: 14,
                         ),
                       ),
-                      if (!isUser) ...[
+                      if (!isUser && widget.activeChild.language == Language.fr) ...[
                         const SizedBox(height: 6),
                         IconButton(
                           alignment: Alignment.centerLeft,

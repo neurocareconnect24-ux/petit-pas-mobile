@@ -14,6 +14,7 @@ class Activity {
   final Map<Language, String>? easier;
   final Map<Language, String>? harder;
   final Map<Language, String>? safety;
+  final String? imageUrl;
 
   Activity({
     required this.id,
@@ -28,6 +29,7 @@ class Activity {
     this.easier,
     this.harder,
     this.safety,
+    this.imageUrl,
   });
 
   factory Activity.fromJson(Map<String, dynamic> json) {
@@ -56,6 +58,7 @@ class Activity {
       easier: localizedFromJson(json['easier'] as Map<String, dynamic>?),
       harder: localizedFromJson(json['harder'] as Map<String, dynamic>?),
       safety: localizedFromJson(json['safety'] as Map<String, dynamic>?),
+      imageUrl: json['imageUrl'] as String?,
     );
   }
 }

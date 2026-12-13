@@ -5,6 +5,7 @@ import '../models/child.dart';
 import '../models/milestone.dart';
 import '../services/content_service.dart';
 import '../services/alert_service.dart';
+import '../services/analytics_service.dart';
 
 class ConsultationScreen extends StatefulWidget {
   final Child activeChild;
@@ -92,6 +93,7 @@ class _ConsultationScreenState extends State<ConsultationScreen> {
   }
 
   void _openBookingInApp() {
+    AnalyticsService.trackEvent('teleconsultation_click');
     // Crée l'URL final avec le bon ID
     final webUri = Uri.parse('https://meet.bonkano.fr/rdv/teleconsultation-neurocare-connect').replace(
       queryParameters: {'service_id': '68'},

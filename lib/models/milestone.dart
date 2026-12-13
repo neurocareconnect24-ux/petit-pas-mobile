@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'child.dart';
 
 enum Domain { motorGross, motorFine, language, socialPersonal, cognitive }
@@ -48,6 +49,51 @@ extension DomainExtension on Domain {
                 : 'Social & Personnel';
       case Domain.cognitive:
         return 'Cognition';
+    }
+  }
+
+  Color get color {
+    switch (this) {
+      case Domain.motorGross:
+        return const Color(0xFF2B7BB9); // Bleu du logo
+      case Domain.motorFine:
+        return const Color(0xFF2DAA73); // Vert du logo
+      case Domain.language:
+        return const Color(0xFFE87E24); // Orange du logo
+      case Domain.socialPersonal:
+        return const Color(0xFFD94F70); // Corail chaleureux
+      case Domain.cognitive:
+        return const Color(0xFF7B5EA7); // Violet doux
+    }
+  }
+
+  Color get lightColor {
+    switch (this) {
+      case Domain.motorGross:
+        return const Color(0xFFE6F2FC);
+      case Domain.motorFine:
+        return const Color(0xFFE6F7EF);
+      case Domain.language:
+        return const Color(0xFFFFF1E3);
+      case Domain.socialPersonal:
+        return const Color(0xFFFDECEF);
+      case Domain.cognitive:
+        return const Color(0xFFF1ECF9);
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case Domain.motorGross:
+        return Icons.directions_run_rounded;
+      case Domain.motorFine:
+        return Icons.pan_tool_alt_rounded;
+      case Domain.language:
+        return Icons.chat_bubble_outline_rounded;
+      case Domain.socialPersonal:
+        return Icons.favorite_border_rounded;
+      case Domain.cognitive:
+        return Icons.psychology_outlined;
     }
   }
 }

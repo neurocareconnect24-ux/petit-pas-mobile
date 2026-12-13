@@ -82,7 +82,7 @@ class ApiService {
               'speed': isSlow ? 'slow' : 'normal',
             }),
           )
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 25));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);

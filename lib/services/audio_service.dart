@@ -30,6 +30,7 @@ class AudioService {
     String? id,
     bool isSlow = false,
   }) async {
+    if (language != Language.fr) return;
     // Si la même lecture est déjà en cours, on l'arrête
     if (_isSpeaking && _currentPlayingId == id) {
       await stop();
